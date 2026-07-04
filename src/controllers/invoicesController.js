@@ -94,10 +94,30 @@ exports.getOne = async (req, res) => {
   }
 };
 
+/* GET /api/invoices/next-receipt-number */
+exports.getNextReceiptNumber = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT MAX(CAST(receipt_number AS UNSIGNED)) AS max_num
+       FROM invoices
+       WHERE admin_id = ? AND receipt_number IS NOT NULL AND receipt_number REGEXP '^[0-9]+$'`,
+      [req.admin.id]
+    );
+    const nextNum = (rows[0]?.max_num || 0) + 1;
+    res.json({ success: true, data: { next_receipt_number: String(nextNum) } });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
 exports.create = async (req, res) => {
   try {
-    const { student_name, student_id, amount, paid_amount, due_date, description,  install_date,
-      transaction_type } = req.body;
+    const {
+      student_name, student_id, amount, paid_amount, due_date, description,
+      install_date, transaction_type, receipt_number, offline_receipt_number,
+      transaction_ref, remarks, generated_by, scholarship_reason
+    } = req.body;
+
     if (!student_name || !amount)
       return res.status(400).json({ success: false, message: "Student name and amount are required" });
 
@@ -105,13 +125,35 @@ exports.create = async (req, res) => {
     const total = parseFloat(amount);
     const status = computeStatus(total, paid, due_date);
 
+    // Auto-generate receipt number if not provided
+    let finalReceiptNum = receipt_number || null;
+    if (!finalReceiptNum && !offline_receipt_number) {
+      const [rows] = await db.query(
+        `SELECT MAX(CAST(receipt_number AS UNSIGNED)) AS max_num
+         FROM invoices
+         WHERE admin_id = ? AND receipt_number IS NOT NULL AND receipt_number REGEXP '^[0-9]+$'`,
+        [req.admin.id]
+      );
+      finalReceiptNum = String((rows[0]?.max_num || 0) + 1);
+    }
+
     const [result] = await db.query(
-      `INSERT INTO invoices (admin_id,student_id,student_name,amount,paid_amount,due_date,status,description,install_date, transaction_type)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [req.admin.id, student_id||null, student_name, total, paid, formatDate(due_date), status, description||"", formatDate(install_date),
-        transaction_type || "Cash",]
+      `INSERT INTO invoices (
+        admin_id, student_id, student_name, amount, paid_amount,
+        due_date, status, description, install_date, transaction_type,
+        receipt_number, offline_receipt_number, transaction_ref,
+        remarks, generated_by, scholarship_reason
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        req.admin.id, student_id || null, student_name, total, paid,
+        formatDate(due_date), status, description || "",
+        formatDate(install_date), transaction_type || "Cash",
+        finalReceiptNum, offline_receipt_number || null,
+        transaction_ref || null, remarks || null,
+        generated_by || null, scholarship_reason || null,
+      ]
     );
-    res.status(201).json({ success: true, message: "Invoice created", id: result.insertId });
+    res.status(201).json({ success: true, message: "Invoice created", id: result.insertId, receipt_number: finalReceiptNum });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -119,17 +161,33 @@ exports.create = async (req, res) => {
 
 exports.update = async (req, res) => {
   try {
-    const { student_name, student_id, amount, paid_amount, due_date, install_date, transaction_type, description } = req.body;
+    const {
+      student_name, student_id, amount, paid_amount, due_date,
+      install_date, transaction_type, description,
+      receipt_number, offline_receipt_number, transaction_ref,
+      remarks, generated_by, scholarship_reason
+    } = req.body;
+
     const paid = parseFloat(paid_amount) || 0;
     const total = parseFloat(amount);
     const status = computeStatus(total, paid, due_date);
 
     const [result] = await db.query(
       `UPDATE invoices
-       SET student_name=?,student_id=?,amount=?,paid_amount=?,due_date=?,status=?,description=?,install_date=?,transaction_type=? 
+       SET student_name=?, student_id=?, amount=?, paid_amount=?,
+           due_date=?, status=?, description=?, install_date=?,
+           transaction_type=?, receipt_number=?, offline_receipt_number=?,
+           transaction_ref=?, remarks=?, generated_by=?, scholarship_reason=?
        WHERE id=?`,
-      [student_name, student_id||null, total, paid, formatDate(due_date), status, description||"", formatDate(install_date),transaction_type || "Cash", 
-       req.params.id]
+      [
+        student_name, student_id || null, total, paid,
+        formatDate(due_date), status, description || "",
+        formatDate(install_date), transaction_type || "Cash",
+        receipt_number || null, offline_receipt_number || null,
+        transaction_ref || null, remarks || null,
+        generated_by || null, scholarship_reason || null,
+        req.params.id,
+      ]
     );
     if (!result.affectedRows) return res.status(404).json({ success: false, message: "Invoice not found" });
     res.json({ success: true, message: "Invoice updated" });
