@@ -31,6 +31,10 @@ exports.getAll = async (req, res) => {
     let sql = `
       SELECT 
         invoices.*,
+        COALESCE(
+          (SELECT COUNT(*) FROM invoices i2 WHERE i2.student_id = invoices.student_id AND i2.id <= invoices.id AND i2.deleted_at IS NULL),
+          1
+        ) AS student_receipt_serial_number,
         students.phone AS student_phone,
         students.fee AS student_fee,
         students.paid_fee AS student_paid_fee,
@@ -66,6 +70,10 @@ exports.getOne = async (req, res) => {
     const [rows] = await db.query(
       `SELECT 
          invoices.*,
+         COALESCE(
+           (SELECT COUNT(*) FROM invoices i2 WHERE i2.student_id = invoices.student_id AND i2.id <= invoices.id AND i2.deleted_at IS NULL),
+           1
+         ) AS student_receipt_serial_number,
          students.phone AS student_phone,
          students.fee AS student_fee,
          students.paid_fee AS student_paid_fee,
