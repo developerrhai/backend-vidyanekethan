@@ -10,9 +10,12 @@ const app = express();
 
 /* ── Middleware ─────────────────────────────────────────── */
 app.use(cors({
-  origin: "*",
+  origin: function (origin, callback) {
+    // Allow all origins dynamically
+    callback(null, true);
+  },
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
- allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true,
 }));
 
@@ -50,6 +53,7 @@ app.use("/api/student-attendance", require("./routes/studentAttendance"));
 app.use("/api/student-rank-history", require("./routes/studentRankHistory"));
 app.use("/api/subjects",  require("./routes/subjects"));
 app.use("/api/batches",  require("./routes/batchRoute"));
+app.use("/api/course-batches",  require("./routes/courseBatchesRoute"));
 app.use("/api/chapters",  require("./routes/chapters"));
 app.use("/api/standards",  require("./routes/standard"));
 app.use("/api/notes",  require("./routes/notes"));

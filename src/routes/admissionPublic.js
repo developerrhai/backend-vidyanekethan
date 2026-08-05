@@ -61,6 +61,24 @@ router.post("/", async (req, res) => {
       });
     }
 
+    if (!aadhar) {
+      return res.status(400).json({
+        success: false,
+        message: "Aadhar Number is required"
+      });
+    }
+
+    const [existingAadhar] = await db.query(
+      "SELECT id FROM students WHERE aadhar = ? AND deleted_at IS NULL",
+      [aadhar]
+    );
+    if (existingAadhar.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Duplicate Record Alert: A student with this Aadhaar number already exists."
+      });
+    }
+
     if (email && !/^\S+@\S+\.\S+$/.test(email)) {
       return res.status(400).json({
         success: false,

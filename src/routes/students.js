@@ -3,6 +3,7 @@ const router = express.Router();
 const auth = require("../middleware/auth");
 const c = require("../controllers/studentsController");
 router.get("/",      auth, c.getAll);
+router.get("/duplicates", auth, c.getDuplicateStudents);
 router.get("/:id",   auth, c.getOne);
 router.post("/",     auth, c.create);
 router.put("/:id",   auth, c.update);

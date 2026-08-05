@@ -33,9 +33,10 @@ exports.getAll = async (req, res) => {
     if (course)     { sql += " AND course LIKE ?"; params.push(`%${course}%`); }
     if (branch)  { sql += " AND branch = ?"; params.push(branch); }
     if (search) {
-      sql += " AND (name LIKE ? OR phone LIKE ? OR father_phone LIKE ?)";
-      const like = `%${search}%`;
-      params.push(like, like, like);
+      const trimmedSearch = search.trim();
+      sql += " AND (name LIKE ? OR phone LIKE ? OR father_phone LIKE ? OR aadhar LIKE ?)";
+      const like = `%${trimmedSearch}%`;
+      params.push(like, like, like, like);
     }
     sql += " ORDER BY created_at DESC";
 
@@ -71,6 +72,15 @@ exports.create = async (req, res) => {
       mother_name, school_name, scholarship_applied_to
     } = req.body;
     if (!name) return res.status(400).json({ success: false, message: "Name is required" });
+    if (!aadhar) return res.status(400).json({ success: false, message: "Aadhar Number is required" });
+
+    const [existingAadhar] = await db.query(
+      "SELECT id FROM students WHERE aadhar = ? AND deleted_at IS NULL",
+      [aadhar]
+    );
+    if (existingAadhar.length > 0) {
+      return res.status(400).json({ success: false, message: "Duplicate Record Alert: A student with this Aadhaar number already exists." });
+    }
 
     const [result] = await db.query(
       `INSERT INTO students
@@ -106,6 +116,18 @@ exports.update = async (req, res) => {
       scholarship_type, scholarship_value, scholarship_amount,
       mother_name, school_name, scholarship_applied_to
     } = req.body;
+    const targetId = id || req.params.id;
+
+    if (aadhar && aadhar.trim() !== "") {
+      const [existingAadhar] = await db.query(
+        "SELECT id FROM students WHERE aadhar = ? AND id != ? AND deleted_at IS NULL",
+        [aadhar, targetId]
+      );
+      if (existingAadhar.length > 0) {
+        return res.status(400).json({ success: false, message: "Duplicate Record Alert: Another student with this Aadhaar number already exists." });
+      }
+    }
+
     const [result] = await db.query(
       `UPDATE students
        SET name=?,email=?,phone=?,father_name=?,father_phone=?,mother_name=?,school_name=?,standard=?,batch=?,course=?,
@@ -142,6 +164,35 @@ exports.remove = async (req, res) => {
     );
     if (!result.affectedRows) return res.status(404).json({ success: false, message: "Student not found" });
     res.json({ success: true, message: "Student deleted" });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/* GET /api/students/duplicates */
+exports.getDuplicateStudents = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT aadhar, COUNT(*) as count 
+       FROM students 
+       WHERE aadhar IS NOT NULL AND aadhar != '' AND deleted_at IS NULL
+       GROUP BY aadhar 
+       HAVING COUNT(*) > 1`
+    );
+
+    if (rows.length === 0) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const aadharNumbers = rows.map(r => r.aadhar);
+    const [duplicates] = await db.query(
+      `SELECT * FROM students 
+       WHERE aadhar IN (?) AND deleted_at IS NULL 
+       ORDER BY aadhar ASC, id ASC`,
+      [aadharNumbers]
+    );
+
+    res.json({ success: true, data: duplicates });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

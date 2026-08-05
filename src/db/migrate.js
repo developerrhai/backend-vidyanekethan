@@ -203,6 +203,13 @@
     ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+    -- 2.5 Course Batches (Global, Dynamic list replacing hardcoded frontend batches)
+    CREATE TABLE IF NOT EXISTS course_batches (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    batch_name VARCHAR(255) NOT NULL UNIQUE,
+    category ENUM('JUNIOR', 'SENIOR') NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 
     -- 2. Boards (Universal - defined once for the whole institute)
     CREATE TABLE IF NOT EXISTS boards (
@@ -438,6 +445,33 @@
 
     } catch (alterErr) {
       console.error("⚠️ Alter column check or branch rename failed:", alterErr.message);
+    }
+
+    try {
+      // Seed initial data into course_batches if empty
+      const [cbRows] = await conn.query("SELECT COUNT(*) as cnt FROM course_batches");
+      if (cbRows[0].cnt === 0) {
+        console.log("🌱 Seeding initial data into course_batches...");
+        const juniorBatches = [
+          "1st Standard", "2nd Standard", "3rd Standard",
+          "4th Standard", "4th Scholarship", "5th Standard", "5th Scholarship(नवोदय / सैनिक)",
+          "6th Standard", "6th Foundation", "7th Standard", "7th Scholarship", "7th Foundation",
+          "6th–7th Foundation", "8th Standard", "8th Foundation", "8th Regular",
+          "9th Standard", "9th Photon", "9th Foundation", "10th Standard",
+          "Basic Foundation 1 (4th to 6th)", "Basic Foundation 2 (7th to 9th)"
+        ];
+        const seniorBatches = ["JEE", "NEET", "Foundation", "CET"];
+        
+        for (const batch of juniorBatches) {
+          await conn.query("INSERT IGNORE INTO course_batches (batch_name, category) VALUES (?, ?)", [batch, "JUNIOR"]);
+        }
+        for (const batch of seniorBatches) {
+          await conn.query("INSERT IGNORE INTO course_batches (batch_name, category) VALUES (?, ?)", [batch, "SENIOR"]);
+        }
+        console.log("✅ Seeded course_batches successfully.");
+      }
+    } catch (cbErr) {
+      console.error("⚠️ Course batches seeding failed:", cbErr.message);
     }
 
     await conn.end();
