@@ -222,10 +222,11 @@ exports.summary = async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT
-         SUM(amount)      AS total_invoiced,
-         SUM(paid_amount) AS total_paid,
-         SUM(amount - paid_amount) AS total_pending
-       FROM invoices WHERE (admin_id = ? OR admin_id = 8) AND deleted_at IS NULL`,
+         SUM(fee) AS total_invoiced,
+         SUM(paid_fee) AS total_paid,
+         SUM(fee - paid_fee) AS total_pending
+       FROM students 
+       WHERE (admin_id = ? OR admin_id = 8) AND deleted_at IS NULL`,
       [req.admin.id]
     );
     res.json({ success: true, data: rows[0] });
