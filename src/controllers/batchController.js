@@ -68,7 +68,11 @@ exports.getBatchesByBranch = async (req, res) => {
 exports.updateBatch = async (req, res) => {
   try {
     const { id } = req.params;
-    const { batch_name, start_time, end_time, batch_start_date, batch_end_date } = req.body;
+    const [oldBatchRows] = await db.query("SELECT batch_name FROM batches WHERE batch_id = ?", [id]);
+    if (oldBatchRows.length === 0) {
+      return res.status(404).json({ success: false, message: "Batch not found" });
+    }
+    const oldBatchName = oldBatchRows[0].batch_name;
 
     const [result] = await db.query(
       `UPDATE batches 
@@ -79,6 +83,14 @@ exports.updateBatch = async (req, res) => {
 
     if (result.affectedRows === 0) {
       return res.status(404).json({ success: false, message: "Batch not found" });
+    }
+
+    // Cascade update to other tables if the name changed
+    if (oldBatchName && oldBatchName !== batch_name) {
+      await db.query("UPDATE students SET course = ? WHERE course = ?", [batch_name, oldBatchName]);
+      await db.query("UPDATE inquiries SET course = ? WHERE course = ?", [batch_name, oldBatchName]);
+      await db.query("UPDATE inquiry_extra SET course = ? WHERE course = ?", [batch_name, oldBatchName]);
+      await db.query("UPDATE appointments SET course = ? WHERE course = ?", [batch_name, oldBatchName]);
     }
 
     return res.status(200).json({ success: true, message: "Batch updated successfully" });
