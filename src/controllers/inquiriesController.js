@@ -2,12 +2,25 @@ const db = require("../config/db");
 
 exports.getAll = async (req, res) => {
   try {
-    const { date_filter, location, standard } = req.query;
+    const { date_filter, location, standard, batch } = req.query;
     let sql = "SELECT * FROM inquiries WHERE admin_id = ? AND deleted_at IS NULL";
     const params = [req.admin.id];
 
-    if (location && location !== "all") { sql += " AND location = ?"; params.push(location); }
-    if (standard && standard !== "all") { sql += " AND standard = ?"; params.push(standard); }
+    const addMultiSelect = (column, val) => {
+      const values = val.split(',').map(v => v.trim()).filter(Boolean);
+      if (values.length === 1) {
+        sql += ` AND ${column} = ?`;
+        params.push(values[0]);
+      } else if (values.length > 1) {
+        const placeholders = values.map(() => "?").join(",");
+        sql += ` AND ${column} IN (${placeholders})`;
+        params.push(...values);
+      }
+    };
+
+    if (location && location !== "all") { addMultiSelect("location", location); }
+    if (standard && standard !== "all") { addMultiSelect("standard", standard); }
+    if (batch && batch !== "all") { addMultiSelect("course", batch); }
 
     if (date_filter && date_filter !== "all") {
       const today = new Date().toISOString().split("T")[0];

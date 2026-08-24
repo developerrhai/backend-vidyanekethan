@@ -25,12 +25,35 @@ exports.getAll = async (req, res) => {
 /*    let sql = "SELECT * FROM students WHERE admin_id = ? OR admin_id = 8";
     const params = [req.admin.id]; */
 
- let sql = "SELECT * FROM students WHERE deleted_at IS NULL";
+ let sql = "SELECT id, admin_id, name, gender, academic_year, email, phone, father_name, father_phone, mother_name, school_name, course, standard, branch, hostel, school_fee, hostel_fee, academy_fee, fee, paid_fee, dob, address, aadhar, caste_religion, admission_type, admission_date, created_at, updated_at, deleted_at, scholarship_type, scholarship_value, scholarship_amount, scholarship_applied_to, batch FROM students WHERE deleted_at IS NULL";
     const params = [];
 
-    if (standard) { sql += " AND standard = ?"; params.push(standard); }
-    if (course)     { sql += " AND course LIKE ?"; params.push(`%${course}%`); }
-    if (branch)  { sql += " AND branch = ?"; params.push(branch); }
+    const addMultiSelect = (column, val, isLike = false) => {
+      const values = val.split(',').map(v => v.trim()).filter(Boolean);
+      if (values.length === 1) {
+        if (isLike) {
+          sql += ` AND ${column} LIKE ?`;
+          params.push(`%${values[0]}%`);
+        } else {
+          sql += ` AND ${column} = ?`;
+          params.push(values[0]);
+        }
+      } else if (values.length > 1) {
+        if (isLike) {
+          const ors = values.map(() => `${column} LIKE ?`).join(" OR ");
+          sql += ` AND (${ors})`;
+          params.push(...values.map(v => `%${v}%`));
+        } else {
+          const placeholders = values.map(() => "?").join(",");
+          sql += ` AND ${column} IN (${placeholders})`;
+          params.push(...values);
+        }
+      }
+    };
+
+    if (standard) { addMultiSelect("standard", standard); }
+    if (course) { addMultiSelect("course", course, true); }
+    if (branch) { addMultiSelect("branch", branch); }
     if (search) {
       sql += " AND (name LIKE ? OR phone LIKE ? OR father_phone LIKE ?)";
       const like = `%${search}%`;

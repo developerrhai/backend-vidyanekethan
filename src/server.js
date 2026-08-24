@@ -48,6 +48,7 @@ app.use("/api/teacher-student-assessments", require("./routes/teacherStudentAsse
 app.use("/api/recycle-bin", require("./routes/recycleBin"));
 app.use("/api/subjects",  require("./routes/subjects"));
 app.use("/api/batches",  require("./routes/batchRoute"));
+app.use("/api/course-batches", require("./routes/courseBatchesRoute"));
 app.use("/api/chapters",  require("./routes/chapters"));
 app.use("/api/standards",  require("./routes/standard"));
 app.use("/api/notes",  require("./routes/notes"));

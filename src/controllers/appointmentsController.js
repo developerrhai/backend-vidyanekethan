@@ -20,11 +20,25 @@ const formatDate = (dateVal) => {
 
 exports.getAll = async (req, res) => {
   try {
-    const { date_filter, location } = req.query;
+    const { date_filter, location, standard, course } = req.query;
     let sql = "SELECT * FROM appointments WHERE admin_id = ? AND deleted_at IS NULL";
     const params = [req.admin.id];
 
-    if (location && location !== "all") { sql += " AND location = ?"; params.push(location); }
+    const addMultiSelect = (column, val) => {
+      const values = val.split(',').map(v => v.trim()).filter(Boolean);
+      if (values.length === 1) {
+        sql += ` AND ${column} = ?`;
+        params.push(values[0]);
+      } else if (values.length > 1) {
+        const placeholders = values.map(() => "?").join(",");
+        sql += ` AND ${column} IN (${placeholders})`;
+        params.push(...values);
+      }
+    };
+
+    if (location && location !== "all") { addMultiSelect("location", location); }
+    if (standard && standard !== "all") { addMultiSelect("standard", standard); }
+    if (course && course !== "all") { addMultiSelect("course", course); }
 
     if (date_filter && date_filter !== "all") {
       if (date_filter === "today")
