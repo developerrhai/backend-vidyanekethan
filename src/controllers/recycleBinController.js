@@ -12,6 +12,13 @@ exports.getDeletedItems = async (req, res) => {
     const [invoices] = await db.query("SELECT * FROM invoices WHERE admin_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC", [aid]);
     const [finance] = await db.query("SELECT * FROM finance_records WHERE admin_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC", [aid]);
     const [updates] = await db.query("SELECT * FROM teacher_updates WHERE admin_id = ? AND deleted_at IS NOT NULL ORDER BY deleted_at DESC", [aid]);
+    const [examinations] = await db.query(`
+      SELECT examination, subject, MAX(exam_date) as exam_date, MAX(deleted_at) as deleted_at, COUNT(*) as student_count
+      FROM teacher_student_assessments
+      WHERE admin_id = ? AND deleted_at IS NOT NULL
+      GROUP BY examination, subject
+      ORDER BY deleted_at DESC
+    `, [aid]);
 
     res.json({
       success: true,
@@ -22,7 +29,8 @@ exports.getDeletedItems = async (req, res) => {
         appointments,
         invoices,
         finance,
-        updates
+        updates,
+        examinations
       }
     });
   } catch (err) {
@@ -62,14 +70,25 @@ exports.restoreItem = async (req, res) => {
       case "update":
         tableName = "teacher_updates";
         break;
+      case "examination":
+        tableName = "teacher_student_assessments";
+        break;
       default:
         return res.status(400).json({ success: false, message: "Invalid item type" });
     }
 
-    const [result] = await db.query(
-      `UPDATE \`${tableName}\` SET deleted_at = NULL WHERE id = ? AND admin_id = ?`,
-      [id, aid]
-    );
+    let result;
+    if (type === "examination") {
+      [result] = await db.query(
+        `UPDATE teacher_student_assessments SET deleted_at = NULL WHERE examination = ? AND admin_id = ?`,
+        [id, aid]
+      );
+    } else {
+      [result] = await db.query(
+        `UPDATE \`${tableName}\` SET deleted_at = NULL WHERE id = ? AND admin_id = ?`,
+        [id, aid]
+      );
+    }
 
     if (!result.affectedRows) {
       return res.status(404).json({ success: false, message: "Item not found or already active" });
@@ -113,14 +132,25 @@ exports.permanentlyDeleteItem = async (req, res) => {
       case "update":
         tableName = "teacher_updates";
         break;
+      case "examination":
+        tableName = "teacher_student_assessments";
+        break;
       default:
         return res.status(400).json({ success: false, message: "Invalid item type" });
     }
 
-    const [result] = await db.query(
-      `DELETE FROM \`${tableName}\` WHERE id = ? AND admin_id = ?`,
-      [id, aid]
-    );
+    let result;
+    if (type === "examination") {
+      [result] = await db.query(
+        `DELETE FROM teacher_student_assessments WHERE examination = ? AND admin_id = ?`,
+        [id, aid]
+      );
+    } else {
+      [result] = await db.query(
+        `DELETE FROM \`${tableName}\` WHERE id = ? AND admin_id = ?`,
+        [id, aid]
+      );
+    }
 
     if (!result.affectedRows) {
       return res.status(404).json({ success: false, message: "Item not found" });

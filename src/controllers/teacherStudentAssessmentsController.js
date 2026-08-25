@@ -13,10 +13,16 @@ async function ensureTable() {
       exam_date DATE NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      deleted_at TIMESTAMP NULL DEFAULT NULL,
       INDEX idx_admin_student (admin_id, student_id),
       INDEX idx_exam_date (exam_date)
     )
   `);
+  try {
+    await db.query('ALTER TABLE teacher_student_assessments ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL');
+  } catch (err) {
+    // Column might already exist, ignore error
+  }
 }
 
 exports.getLatestAll = async (req, res) => {
@@ -29,12 +35,12 @@ exports.getLatestAll = async (req, res) => {
       INNER JOIN (
         SELECT student_id, MAX(CONCAT(exam_date, '|', LPAD(id, 10, '0'))) AS latest_key
         FROM teacher_student_assessments
-        WHERE admin_id = ?
+        WHERE admin_id = ? AND deleted_at IS NULL
         GROUP BY student_id
       ) latest
       ON latest.student_id = a.student_id
       AND CONCAT(a.exam_date, '|', LPAD(a.id, 10, '0')) = latest.latest_key
-      WHERE a.admin_id = ?
+      WHERE a.admin_id = ? AND a.deleted_at IS NULL
       `,
       [req.admin.id, req.admin.id]
     );
@@ -56,7 +62,7 @@ exports.getByStudent = async (req, res) => {
       `
       SELECT id, student_id, subject, marks, total_marks, examination, exam_date, created_at, updated_at
       FROM teacher_student_assessments
-      WHERE admin_id = ? AND student_id = ?
+      WHERE admin_id = ? AND student_id = ? AND deleted_at IS NULL
       ORDER BY exam_date DESC, id DESC
       `,
       [req.admin.id, studentId]
@@ -125,13 +131,32 @@ exports.getByStandard = async (req, res) => {
       SELECT a.id, a.student_id, a.subject, a.marks, a.total_marks, a.examination, a.exam_date, a.created_at, a.updated_at
       FROM teacher_student_assessments a
       INNER JOIN students s ON a.student_id = s.id
-      WHERE a.admin_id = ? AND s.standard = ? AND s.deleted_at IS NULL
+      WHERE a.admin_id = ? AND s.standard = ? AND s.deleted_at IS NULL AND a.deleted_at IS NULL
       ORDER BY a.exam_date DESC, a.id DESC
       `,
       [req.admin.id, standardName]
     );
 
     res.json({ success: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.deleteByExamination = async (req, res) => {
+  try {
+    await ensureTable();
+    const examinationName = req.params.examinationName;
+    if (!examinationName) {
+      return res.status(400).json({ success: false, message: "Examination name is required" });
+    }
+    
+    await db.query(
+      `UPDATE teacher_student_assessments SET deleted_at = CURRENT_TIMESTAMP WHERE admin_id = ? AND examination = ? AND deleted_at IS NULL`,
+      [req.admin.id, examinationName]
+    );
+
+    res.json({ success: true, message: "Examination deleted successfully" });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

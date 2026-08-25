@@ -33,7 +33,10 @@ exports.getAll = async (req, res) => {
         invoices.*,
         students.phone AS student_phone,
         students.fee AS student_fee,
-        students.paid_fee AS student_paid_fee,
+        GREATEST(
+          COALESCE(students.paid_fee, 0),
+          COALESCE((SELECT SUM(paid_amount) FROM invoices i2 WHERE i2.student_id = students.id AND i2.deleted_at IS NULL), 0)
+        ) AS student_paid_fee,
         students.school_fee AS student_school_fee,
         students.academy_fee AS student_academy_fee,
         students.hostel_fee AS student_hostel_fee,
@@ -42,7 +45,11 @@ exports.getAll = async (req, res) => {
         students.scholarship_amount AS student_scholarship_amount,
         students.scholarship_applied_to AS student_scholarship_applied_to,
         students.mother_name AS student_mother_name,
-        students.school_name AS student_school_name
+        students.school_name AS student_school_name,
+        students.standard AS student_standard,
+        students.course AS course,
+        students.branch AS student_branch,
+        students.batch AS student_batch
       FROM invoices
       LEFT JOIN students 
         ON invoices.student_id = students.id
@@ -65,7 +72,10 @@ exports.getOne = async (req, res) => {
          invoices.*,
          students.phone AS student_phone,
          students.fee AS student_fee,
-         students.paid_fee AS student_paid_fee,
+         GREATEST(
+           COALESCE(students.paid_fee, 0),
+           COALESCE((SELECT SUM(paid_amount) FROM invoices i2 WHERE i2.student_id = students.id AND i2.deleted_at IS NULL), 0)
+         ) AS student_paid_fee,
          students.school_fee AS student_school_fee,
          students.academy_fee AS student_academy_fee,
          students.hostel_fee AS student_hostel_fee,
@@ -74,7 +84,11 @@ exports.getOne = async (req, res) => {
          students.scholarship_amount AS student_scholarship_amount,
          students.scholarship_applied_to AS student_scholarship_applied_to,
          students.mother_name AS student_mother_name,
-         students.school_name AS student_school_name
+         students.school_name AS student_school_name,
+         students.standard AS student_standard,
+         students.course AS course,
+         students.branch AS student_branch,
+         students.batch AS student_batch
        FROM invoices
        LEFT JOIN students 
          ON invoices.student_id = students.id
