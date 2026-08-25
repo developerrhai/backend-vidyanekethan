@@ -17,7 +17,7 @@ exports.getDeletedItems = async (req, res) => {
       FROM teacher_student_assessments
       WHERE admin_id = ? AND deleted_at IS NOT NULL
       GROUP BY examination, subject
-      ORDER BY deleted_at DESC
+      ORDER BY MAX(deleted_at) DESC
     `, [aid]);
 
     res.json({
